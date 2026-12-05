@@ -1,9 +1,5 @@
-"""Tiny database layer: plain SQL through psycopg 3.
-
-Why plain SQL: the important rules (enrollment approval, seats, prerequisites) live
-in Postgres functions, so the backend just calls them. One short connection per
-request works well on Vercel with Supabase's transaction pooler (port 6543).
-"""
+"""Tiny database layer: plain SQL through psycopg 3."""
+import logging
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -13,6 +9,8 @@ from psycopg.types.json import Jsonb
 
 from .config import settings
 from .errors import ApiError
+
+log = logging.getLogger(__name__)
 
 __all__ = ["connect", "transaction", "fetch_all", "fetch_one", "execute", "Jsonb", "vector_literal"]
 
@@ -29,8 +27,11 @@ def connect() -> Iterator[psycopg.Connection]:
             prepare_threshold=None,  # required for Supabase's transaction pooler
             connect_timeout=10,
         )
-    except psycopg.OperationalError as exc:
-        raise ApiError(503, "database_unavailable", f"Could not connect to the database: {exc}") from exc
+    except psycopg.Error as exc:
+        # Never return the driver's message: it can contain parts of DATABASE_URL (password!)
+        log.error("Database connection failed: %s", type(exc).__name__)
+        raise ApiError(503, "database_unavailable",
+                       "Could not connect to the database. Check DATABASE_URL in the server settings.") from exc
     try:
         yield conn
     finally:
