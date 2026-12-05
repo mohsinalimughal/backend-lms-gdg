@@ -18,8 +18,8 @@ def health():
     db = "ok"
     try:
         fetch_one("select 1 as ok")
-    except Exception as exc:  # report, don't crash
-        db = f"error: {getattr(exc, 'message', exc)}"
+    except Exception as exc:  # report, don't crash; never show connection details
+        db = "error: " + getattr(exc, "code", type(exc).__name__)
     agent = get_agent()
     return {
         "database": db,
